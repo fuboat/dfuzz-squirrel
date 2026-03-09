@@ -433,7 +433,8 @@ static string gen_id_name() { return "v" + to_string(g_id_counter++); }
 
 class IROperator {
  public:
-  IROperator(string prefix = "", string middle = "", string suffix = "")
+  IROperator(const string& prefix = "", const string& middle = "",
+             const string& suffix = "")
       : prefix_(prefix), middle_(middle), suffix_(suffix) {}
 
   string prefix_;
@@ -483,7 +484,7 @@ class IR {
     GEN_NAME();
   }
 
-  IR(IRTYPE type, string str_val, DATATYPE data_type = kDataWhatever,
+  IR(IRTYPE type, const string& str_val, DATATYPE data_type = kDataWhatever,
      int scope = -1, DATAFLAG flag = kUse)
       : type_(type),
         str_val_(str_val),
@@ -554,7 +555,8 @@ class IR {
   }
 
   IR(IRTYPE type, IROperator* op, IR* left, IR* right, double f_val,
-     string str_val, string name, unsigned int mutated_times, int scope,
+     const string& str_val, const string& name, unsigned int mutated_times,
+     int scope,
      DATAFLAG flag)
       : type_(type),
         op_(op),
