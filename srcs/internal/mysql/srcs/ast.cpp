@@ -80,48 +80,61 @@ IR *deep_copy(const IR *root) {
 }
 
 string IR::to_string() {
-  auto res = to_string_core();
+  string res;
+  append_to_string_core(res);
   trim_string(res);
   return res;
 }
 
 string IR::to_string_core() {
+  string res;
+  append_to_string_core(res);
+  return res;
+}
+
+void IR::append_to_string_core(string &res) {
   // cout << get_string_by_nodetype(this->type_) << endl;
   switch (type_) {
     case kIntLiteral:
-      return std::to_string(int_val_);
+      res += std::to_string(int_val_);
+      return;
     case kFloatLiteral:
-      return std::to_string(float_val_);
+      res += std::to_string(float_val_);
+      return;
     case kIdentifier:
-      return str_val_;
+      res += str_val_;
+      return;
     case kStringLiteral:
-      return str_val_;
+      res += str_val_;
+      return;
   }
-
-  string res;
 
   if (op_ != NULL) {
     // if(op_->prefix_ == NULL)
     /// cout << "duck NULL prefix" << endl;
     // cout << "OP_Prex: " << op_->prefix_ << endl;
-    res += op_->prefix_ + " ";
+    res += op_->prefix_;
+    res.push_back(' ');
   }
   // cout << "OP_1_" << op_ << endl;
-  if (left_ != NULL)
+  if (left_ != NULL) {
     // res += left_->to_string() + " ";
-    res += left_->to_string_core() + " ";
+    left_->append_to_string_core(res);
+    res.push_back(' ');
+  }
   // cout << "OP_2_" << op_ << endl;
-  if (op_ != NULL) res += op_->middle_ + " ";
+  if (op_ != NULL) {
+    res += op_->middle_;
+    res.push_back(' ');
+  }
   // cout << "OP_3_" << op_ << endl;
-  if (right_ != NULL)
+  if (right_ != NULL) {
     // res += right_->to_string() + " ";
-    res += right_->to_string_core() + " ";
+    right_->append_to_string_core(res);
+    res.push_back(' ');
+  }
   // cout << "OP_4_" << op_ << endl;
   if (op_ != NULL) res += op_->suffix_;
-
-  // cout << "duck" << endl;
-  // cout << "RETURN" << endl;
-  return res;
 }
 
 IR *Node::translate(vector<IR *> &v_ir_collector) { return NULL; }

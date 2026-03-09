@@ -613,6 +613,7 @@ class IR {
 
   string to_string();
   string to_string_core();
+  void append_to_string_core(string &out);
 };
 
 class Node {
