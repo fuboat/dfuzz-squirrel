@@ -436,6 +436,9 @@ class IROperator {
   IROperator(const string& prefix = "", const string& middle = "",
              const string& suffix = "")
       : prefix_(prefix), middle_(middle), suffix_(suffix) {}
+  static void* operator new(std::size_t size);
+  static void operator delete(void* ptr) noexcept;
+  static void operator delete(void* ptr, std::size_t size) noexcept;
 
   string prefix_;
   string middle_;
@@ -474,6 +477,10 @@ enum DATAFLAG {
 
 class IR {
  public:
+  static void* operator new(std::size_t size);
+  static void operator delete(void* ptr) noexcept;
+  static void operator delete(void* ptr, std::size_t size) noexcept;
+
   IR(IRTYPE type, IROperator* op, IR* left = NULL, IR* right = NULL)
       : type_(type),
         op_(op),

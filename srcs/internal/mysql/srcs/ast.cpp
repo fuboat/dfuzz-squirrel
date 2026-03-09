@@ -1,11 +1,56 @@
 #include "../include/ast.h"
 
 #include <cassert>
+#include <new>
 
 #include "../include/define.h"
 #include "../include/utils.h"
 
 static string s_table_name;
+
+namespace {
+
+void *g_ir_free_list = nullptr;
+void *g_ir_operator_free_list = nullptr;
+
+void *pool_alloc(void *&free_list, std::size_t size) {
+  if (free_list != nullptr) {
+    void *ptr = free_list;
+    free_list = *static_cast<void **>(ptr);
+    return ptr;
+  }
+  return ::operator new(size);
+}
+
+void pool_free(void *ptr, void *&free_list) noexcept {
+  if (ptr == nullptr) {
+    return;
+  }
+  *static_cast<void **>(ptr) = free_list;
+  free_list = ptr;
+}
+
+}  // namespace
+
+void *IROperator::operator new(std::size_t size) {
+  return pool_alloc(g_ir_operator_free_list, size);
+}
+
+void IROperator::operator delete(void *ptr) noexcept {
+  pool_free(ptr, g_ir_operator_free_list);
+}
+
+void IROperator::operator delete(void *ptr, std::size_t) noexcept {
+  pool_free(ptr, g_ir_operator_free_list);
+}
+
+void *IR::operator new(std::size_t size) { return pool_alloc(g_ir_free_list, size); }
+
+void IR::operator delete(void *ptr) noexcept { pool_free(ptr, g_ir_free_list); }
+
+void IR::operator delete(void *ptr, std::size_t) noexcept {
+  pool_free(ptr, g_ir_free_list);
+}
 
 Node *generate_ast_node_by_type(IRTYPE type) {
 #define DECLARE_CASE(classname) \
