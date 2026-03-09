@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <set>
+#include <unordered_map>
 
 #include "ast.h"
 #include "define.h"
@@ -88,15 +89,22 @@ class Mutator {
   bool fix_one(IR *stmt_root,
                map<int, map<DATATYPE, vector<IR *>>> &scope_library);  // done
 
+  vector<IR *> collect_nodes_in_stable_order(IR *stmt_root);
+  unordered_map<IR *, size_t> build_stable_rank(
+      const vector<IR *> &nodes_in_order);
   void analyze_scope(IR *stmt_root);
   map<IR *, vector<IR *>> build_graph(
       IR *stmt_root, map<int, map<DATATYPE, vector<IR *>>> &scope_library);
-  bool fill_stmt_graph(map<IR *, vector<IR *>> &graph);              // done
+  bool fill_stmt_graph(
+      map<IR *, vector<IR *>> &graph, const vector<IR *> &nodes_in_order,
+      const unordered_map<IR *, size_t> &stable_rank);               // done
   void clear_scope_library(bool clear_define);                       // done
   IR *find_closest_node(IR *stmt_root, IR *node, DATATYPE type);     // done
   bool fill_one(IR *parent);                                         // done
   bool fill_one_pair(IR *parent, IR *child);                         // done
-  bool fill_stmt_graph_one(map<IR *, vector<IR *>> &graph, IR *ir);  // done
+  bool fill_stmt_graph_one(
+      map<IR *, vector<IR *>> &graph, IR *ir,
+      const unordered_map<IR *, size_t> &stable_rank);               // done
   bool validate(IR *&root);                                          // done
 
   unsigned int calc_node(IR *root);

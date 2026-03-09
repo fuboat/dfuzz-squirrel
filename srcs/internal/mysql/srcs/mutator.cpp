@@ -9,6 +9,8 @@
 #include <cstdio>
 #include <deque>
 #include <fstream>
+#include <unordered_map>
+#include <unordered_set>
 
 #include "../include/ast.h"
 #include "../include/define.h"
@@ -363,7 +365,7 @@ IR *Mutator::strategy_insert(IR *cur) {
       }
     }
   } else if (res->right_ != NULL && res->left_ == NULL) {
-    auto right_type = res->left_->type_;
+    auto right_type = res->right_->type_;
     for (int k = 0; k < 4; k++) {
       auto fetch_ir = get_ir_from_library(parent_type);
       if (fetch_ir->right_ != NULL && fetch_ir->right_->type_ == right_type &&
@@ -740,6 +742,8 @@ bool Mutator::fix_one(IR *stmt_root,
                       map<int, map<DATATYPE, vector<IR *>>> &scope_library) {
   visited.clear();
   analyze_scope(stmt_root);
+  auto nodes_in_order = collect_nodes_in_stable_order(stmt_root);
+  auto stable_rank = build_stable_rank(nodes_in_order);
   auto graph = build_graph(stmt_root, scope_library);
 
 #ifdef GRAPHLOG
@@ -752,7 +756,32 @@ bool Mutator::fix_one(IR *stmt_root,
   }
   cout << "OUTPUT END" << endl;
 #endif
-  return fill_stmt_graph(graph);
+  return fill_stmt_graph(graph, nodes_in_order, stable_rank);
+}
+
+vector<IR *> Mutator::collect_nodes_in_stable_order(IR *stmt_root) {
+  vector<IR *> nodes_in_order;
+  deque<IR *> bfs = {stmt_root};
+
+  while (!bfs.empty()) {
+    auto node = bfs.front();
+    bfs.pop_front();
+    nodes_in_order.push_back(node);
+    if (node->left_) bfs.push_back(node->left_);
+    if (node->right_) bfs.push_back(node->right_);
+  }
+
+  return nodes_in_order;
+}
+
+unordered_map<IR *, size_t> Mutator::build_stable_rank(
+    const vector<IR *> &nodes_in_order) {
+  unordered_map<IR *, size_t> stable_rank;
+  stable_rank.reserve(nodes_in_order.size());
+  for (size_t i = 0; i < nodes_in_order.size(); ++i) {
+    stable_rank[nodes_in_order[i]] = i;
+  }
+  return stable_rank;
 }
 
 void Mutator::analyze_scope(IR *stmt_root) {
@@ -828,9 +857,12 @@ map<IR *, vector<IR *>> Mutator::build_graph(
   return res;
 }
 
-bool Mutator::fill_stmt_graph(map<IR *, vector<IR *>> &graph) {
+bool Mutator::fill_stmt_graph(
+    map<IR *, vector<IR *>> &graph, const vector<IR *> &nodes_in_order,
+    const unordered_map<IR *, size_t> &stable_rank) {
   bool res = true;
-  map<IR *, bool> zero_indegrees;
+  unordered_map<IR *, bool> zero_indegrees;
+  zero_indegrees.reserve(graph.size());
   for (auto &iter : graph) {
     if (zero_indegrees.find(iter.first) == zero_indegrees.end()) {
       zero_indegrees[iter.first] = true;
@@ -839,30 +871,39 @@ bool Mutator::fill_stmt_graph(map<IR *, vector<IR *>> &graph) {
       zero_indegrees[ir] = false;
     }
   }
-  for (auto &iter : graph) {
-    auto type1 = iter.first->data_type_;
-    auto beg = iter.first;
+  for (auto beg : nodes_in_order) {
+    auto it = graph.find(beg);
+    if (it == graph.end()) continue;
     if (zero_indegrees[beg] == false || visited.find(beg) != visited.end()) {
       continue;
     }
-    res &= fill_one(iter.first);
-    res &= fill_stmt_graph_one(graph, iter.first);
+    res &= fill_one(beg);
+    res &= fill_stmt_graph_one(graph, beg, stable_rank);
   }
 
   return res;
 }
 
-bool Mutator::fill_stmt_graph_one(map<IR *, vector<IR *>> &graph, IR *ir) {
-  if (graph.find(ir) == graph.end()) return true;
+bool Mutator::fill_stmt_graph_one(
+    map<IR *, vector<IR *>> &graph, IR *ir,
+    const unordered_map<IR *, size_t> &stable_rank) {
+  auto graph_it = graph.find(ir);
+  if (graph_it == graph.end()) return true;
 
   bool res = true;
-  auto type = ir->data_type_;
-  auto &vec = graph[ir];
+  auto &vec = graph_it->second;
+  stable_sort(vec.begin(), vec.end(), [&](IR *lhs, IR *rhs) {
+    auto lhs_it = stable_rank.find(lhs);
+    auto rhs_it = stable_rank.find(rhs);
+    assert(lhs_it != stable_rank.end());
+    assert(rhs_it != stable_rank.end());
+    return lhs_it->second < rhs_it->second;
+  });
 
   if (!vec.empty()) {
     for (auto d : vec) {
       res = res & fill_one_pair(ir, d);
-      res = res & fill_stmt_graph_one(graph, d);
+      res = res & fill_stmt_graph_one(graph, d, stable_rank);
     }
   }
   return res;
