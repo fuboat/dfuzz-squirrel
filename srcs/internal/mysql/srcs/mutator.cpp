@@ -47,7 +47,8 @@ IR *Mutator::deep_copy_with_record(const IR *root, const IR *record) {
   return copy_res;
 }
 
-vector<IR *> Mutator::mutate_all(vector<IR *> &v_ir_collector) {
+vector<IR *> Mutator::mutate_all(vector<IR *> &v_ir_collector,
+                                 vector<string> *serialized_sqls) {
   auto start = std::chrono::steady_clock::now();
   vector<IR *> res;
   IR *root = v_ir_collector[v_ir_collector.size() - 1];
@@ -75,6 +76,9 @@ vector<IR *> Mutator::mutate_all(vector<IR *> &v_ir_collector) {
       }
 
       global_hash_.insert(tmp_hash);
+      if (serialized_sqls != nullptr) {
+        serialized_sqls->push_back(tmp);
+      }
       res.push_back(new_ir_tree);
     }
   }
@@ -597,10 +601,14 @@ string Mutator::parse_data(string &input) {
 }
 
 bool Mutator::validate(IR *&root) {
+  string sql = root->to_string();
+  return validate(root, sql);
+}
+
+bool Mutator::validate(IR *&root, const string &sql) {
   auto start = std::chrono::steady_clock::now();
   diag_stats_.validate_calls += 1;
   reset_data_library();
-  string sql = root->to_string();
   auto ast = parser(sql);
   if (ast == NULL) {
     diag_stats_.time_validate_ns += std::chrono::duration_cast<

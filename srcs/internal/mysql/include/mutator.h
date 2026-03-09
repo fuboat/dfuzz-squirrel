@@ -43,7 +43,8 @@ class Mutator {
 
   IR *ir_random_generator(vector<IR *> v_ir_collector);
 
-  vector<IR *> mutate_all(vector<IR *> &v_ir_collector);        // done
+  vector<IR *> mutate_all(vector<IR *> &v_ir_collector,
+                          vector<string> *serialized_sqls = nullptr);  // done
   vector<IR *> mutate(IR *input);                               // done
   IR *strategy_delete(IR *cur);                                 // Done
   IR *strategy_insert(IR *cur);                                 // Done
@@ -106,6 +107,7 @@ class Mutator {
       map<IR *, vector<IR *>> &graph, IR *ir,
       const unordered_map<IR *, size_t> &stable_rank);               // done
   bool validate(IR *&root);                                          // done
+  bool validate(IR *&root, const string &sql);                       // done
 
   unsigned int calc_node(IR *root);
   bool replace_one_value_from_datalibray_2d(DATATYPE p_datatype,

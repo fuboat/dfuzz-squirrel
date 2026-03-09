@@ -17,12 +17,13 @@ class MySQLDB : public DataBase {
   virtual bool save_interesting_query(const std::string &);
   // Return an new query to test. The `buffer` should be unmanaged,
   virtual std::string get_next_mutated_query();
-  virtual bool has_mutated_test_cases();
+ virtual bool has_mutated_test_cases();
   // Clean up the enviroment, e.g., drop all the databases.
   virtual bool clean_up() { return true; }
 
  private:
-  size_t validate_all(std::vector<IR *> &ir_set);
+  size_t validate_all(std::vector<IR *> &ir_set,
+                      const std::vector<std::string> &serialized_sqls);
   std::unique_ptr<Mutator> mutator_;
   std::stack<std::string> validated_test_cases_;
 };

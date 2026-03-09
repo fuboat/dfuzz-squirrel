@@ -98,9 +98,12 @@ bool MySQLDB::save_interesting_query(const std::string &query) {
   return false;
 }
 
-size_t MySQLDB::validate_all(std::vector<IR *> &ir_set) {
-  for (IR *&ir : ir_set) {
-    bool result = mutator_->validate(ir);
+size_t MySQLDB::validate_all(std::vector<IR *> &ir_set,
+                             const std::vector<std::string> &serialized_sqls) {
+  assert(ir_set.size() == serialized_sqls.size());
+  for (size_t i = 0; i < ir_set.size(); ++i) {
+    IR *&ir = ir_set[i];
+    bool result = mutator_->validate(ir, serialized_sqls[i]);
     if (!result) {
       continue;
     }
@@ -118,6 +121,7 @@ size_t MySQLDB::mutate(const std::string &query) {
   auto total_start = std::chrono::steady_clock::now();
   auto parse_start = total_start;
   std::vector<IR *> ir_set, mutated_tree;
+  std::vector<std::string> serialized_candidates;
   mutator_->reset_diag_stats();
   Program *program_root = parser(query.c_str());
   if (program_root == nullptr) {
@@ -146,11 +150,11 @@ size_t MySQLDB::mutate(const std::string &query) {
   program_root->deep_delete();
   const auto parse_translate_ns = ns_since(parse_start);
 
-  mutated_tree = mutator_->mutate_all(ir_set);
+  mutated_tree = mutator_->mutate_all(ir_set, &serialized_candidates);
   deep_delete(ir_set[ir_set.size() - 1]);
 
   auto validate_start = std::chrono::steady_clock::now();
-  size_t validated_ir_size = validate_all(mutated_tree);
+  size_t validated_ir_size = validate_all(mutated_tree, serialized_candidates);
   const auto validate_all_wall_ns = ns_since(validate_start);
   for (auto ir : mutated_tree) {
     deep_delete(ir);
