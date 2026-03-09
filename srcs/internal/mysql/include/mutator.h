@@ -1,6 +1,7 @@
 #ifndef __MUTATOR_H__
 #define __MUTATOR_H__
 
+#include <cstdint>
 #include <map>
 #include <set>
 
@@ -16,6 +17,19 @@ enum RELATIONTYPE {
   kRelationElement,
   kRelationSubtype,
   kRelationAlias,
+};
+
+struct MutatorDiagStats {
+  uint64_t mutate_all_nodes_visited = 0;
+  uint64_t mutate_all_raw_candidates = 0;
+  uint64_t mutate_all_unique_candidates = 0;
+  uint64_t validate_calls = 0;
+  uint64_t validate_success = 0;
+  uint64_t fix_calls = 0;
+  uint64_t fix_success = 0;
+  uint64_t time_mutate_all_ns = 0;
+  uint64_t time_validate_ns = 0;
+  uint64_t time_fix_ns = 0;
 };
 
 class Mutator {
@@ -98,6 +112,10 @@ class Mutator {
   ~Mutator();
   void debug(IR *root);
   int try_fix(char *buf, int len, char *&new_buf, int &new_len);
+  void reset_diag_stats();
+  const MutatorDiagStats &diag_stats() const;
+  size_t total_ir_library_entries() const;
+  size_t total_global_hash_entries() const;
 
   void add_ir_to_library_no_deepcopy(IR *);  // DONE
 
@@ -134,6 +152,7 @@ class Mutator {
   map<int, map<DATATYPE, vector<IR *>>> scope_library_;
 
   set<unsigned long> global_hash_;
+  MutatorDiagStats diag_stats_;
 };
 
 #endif

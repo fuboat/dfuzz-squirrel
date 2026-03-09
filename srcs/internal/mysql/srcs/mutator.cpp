@@ -3,6 +3,7 @@
 #include <assert.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cfloat>
 #include <climits>
 #include <cstdio>
@@ -45,16 +46,19 @@ IR *Mutator::deep_copy_with_record(const IR *root, const IR *record) {
 }
 
 vector<IR *> Mutator::mutate_all(vector<IR *> &v_ir_collector) {
+  auto start = std::chrono::steady_clock::now();
   vector<IR *> res;
   IR *root = v_ir_collector[v_ir_collector.size() - 1];
 
   mutated_root_ = root;
+  diag_stats_.mutate_all_nodes_visited = v_ir_collector.size();
 
   for (auto ir : v_ir_collector) {
     if (not_mutatable_types_.find(ir->type_) != not_mutatable_types_.end())
       continue;
 
     vector<IR *> v_mutated_ir = mutate(ir);
+    diag_stats_.mutate_all_raw_candidates += v_mutated_ir.size();
 
     for (auto i : v_mutated_ir) {
       IR *new_ir_tree = deep_copy_with_record(root, ir);
@@ -72,6 +76,10 @@ vector<IR *> Mutator::mutate_all(vector<IR *> &v_ir_collector) {
       res.push_back(new_ir_tree);
     }
   }
+
+  diag_stats_.mutate_all_unique_candidates = res.size();
+  diag_stats_.time_mutate_all_ns += std::chrono::duration_cast<
+      std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
 
   return res;
 }
@@ -588,10 +596,17 @@ string Mutator::parse_data(string &input) {
 }
 
 bool Mutator::validate(IR *&root) {
+  auto start = std::chrono::steady_clock::now();
+  diag_stats_.validate_calls += 1;
   reset_data_library();
   string sql = root->to_string();
   auto ast = parser(sql);
-  if (ast == NULL) return false;
+  if (ast == NULL) {
+    diag_stats_.time_validate_ns += std::chrono::duration_cast<
+        std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start)
+                                       .count();
+    return false;
+  }
 
   deep_delete(root);
   root = NULL;
@@ -604,9 +619,15 @@ bool Mutator::validate(IR *&root) {
   reset_id_counter();
 
   if (fix(root) == false) {
+    diag_stats_.time_validate_ns += std::chrono::duration_cast<
+        std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start)
+                                       .count();
     return false;
   }
 
+  diag_stats_.validate_success += 1;
+  diag_stats_.time_validate_ns += std::chrono::duration_cast<
+      std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
   return true;
 }
 
@@ -619,6 +640,17 @@ unsigned int Mutator::calc_node(IR *root) {
 }
 
 bool Mutator::fix(IR *root) {
+  auto start = std::chrono::steady_clock::now();
+  auto finish = [&](bool value) {
+    diag_stats_.fix_calls += 1;
+    if (value) {
+      diag_stats_.fix_success += 1;
+    }
+    diag_stats_.time_fix_ns += std::chrono::duration_cast<
+        std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start)
+                                       .count();
+    return value;
+  };
   map<IR **, IR *> m_save;
   bool res = true;
 
@@ -626,7 +658,7 @@ bool Mutator::fix(IR *root) {
 
   if (stmts.size() > 8) {
     connect_back(m_save);
-    return false;
+    return finish(false);
   }
 
   clear_scope_library(true);
@@ -638,7 +670,7 @@ bool Mutator::fix(IR *root) {
     if (stmt_num > 4) {
       connect_back(m_save);
       connect_back(m_substmt_save);
-      return false;
+      return finish(false);
     }
     for (auto &substmt : substmts) {
       clear_scope_library(false);
@@ -646,21 +678,21 @@ bool Mutator::fix(IR *root) {
       if ((stmt_num == 1 && tmp_node_num > 150) || tmp_node_num > 120) {
         connect_back(m_save);
         connect_back(m_substmt_save);
-        return false;
+        return finish(false);
       }
       res = fix_one(substmt, scope_library_) && res;
 
       if (res == false) {
         connect_back(m_save);
         connect_back(m_substmt_save);
-        return false;
+        return finish(false);
       }
     }
     res = connect_back(m_substmt_save) && res;
   }
   res = connect_back(m_save) && res;
 
-  return res;
+  return finish(res);
 }
 
 vector<IR *> Mutator::split_to_stmt(IR *root, map<IR **, IR *> &m_save,
@@ -835,6 +867,20 @@ bool Mutator::fill_stmt_graph_one(map<IR *, vector<IR *>> &graph, IR *ir) {
   }
   return res;
 }
+
+void Mutator::reset_diag_stats() { diag_stats_ = {}; }
+
+const MutatorDiagStats &Mutator::diag_stats() const { return diag_stats_; }
+
+size_t Mutator::total_ir_library_entries() const {
+  size_t total = 0;
+  for (const auto &entry : ir_library_) {
+    total += entry.second.size();
+  }
+  return total;
+}
+
+size_t Mutator::total_global_hash_entries() const { return global_hash_.size(); }
 
 static bool replace_in_vector(string &old_str, string &new_str,
                               vector<string> &victim) {
