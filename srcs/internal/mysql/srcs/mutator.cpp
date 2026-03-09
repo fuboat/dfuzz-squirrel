@@ -99,8 +99,7 @@ void Mutator::add_ir_to_library_no_deepcopy(IR *cur) {
 
   auto type = cur->type_;
   auto h = hash(cur);
-  if (find(ir_library_hash_[type].begin(), ir_library_hash_[type].end(), h) !=
-      ir_library_hash_[type].end())
+  if (ir_library_hash_[type].find(h) != ir_library_hash_[type].end())
     return;
 
   ir_library_hash_[type].insert(h);
