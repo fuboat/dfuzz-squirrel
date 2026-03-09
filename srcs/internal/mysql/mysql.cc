@@ -1,5 +1,6 @@
 #include "mysql.h"
 
+#include <algorithm>
 #include <cassert>
 #include <chrono>
 #include <cstdlib>
@@ -35,15 +36,18 @@ void log_squirrel_diag(const std::string &message) {
 
 }  // namespace
 
-MySQLDB *create_mysql() { return new MySQLDB; }
+MySQLDB *create_mysql(unsigned int seed) { return new MySQLDB(seed); }
 
-MySQLDB::MySQLDB() { mutator_ = std::make_unique<Mutator>(); }
+MySQLDB::MySQLDB(unsigned int seed) {
+  mutator_ = std::make_unique<Mutator>(seed);
+}
 
 bool MySQLDB::initialize(YAML::Node config) {
   const std::string init_lib_path = config["init_lib"].as<std::string>();
   std::string data_lib = config["data_lib"].as<std::string>();
   std::vector<std::string> file_list =
       get_all_files_in_dir(init_lib_path.c_str());
+  std::sort(file_list.begin(), file_list.end());
   for (auto &f : file_list) {
     mutator_->init(absl::StrFormat("%s/%s", init_lib_path, f));
   }

@@ -33,7 +33,7 @@ void *afl_custom_init(afl_state_t *afl, unsigned int seed) {
   if (!utils::validate_db_config(config)) {
     std::cerr << "Invalid config!" << std::endl;
   }
-  auto *mutator = create_database(config);
+  auto *mutator = create_database(config, seed);
   return new SquirrelMutator(mutator);
 }
 

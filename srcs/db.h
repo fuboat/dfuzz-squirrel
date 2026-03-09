@@ -18,5 +18,5 @@ class DataBase {
   virtual ~DataBase(){};
 };
 
-DataBase *create_database(YAML::Node config);
+DataBase *create_database(YAML::Node config, unsigned int seed);
 #endif  // __DB_H__

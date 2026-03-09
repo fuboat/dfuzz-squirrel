@@ -34,7 +34,7 @@ struct MutatorDiagStats {
 
 class Mutator {
  public:
-  Mutator() { srand(time(nullptr)); }
+  explicit Mutator(unsigned int seed) { srand(seed); }
 
   IR *deep_copy_with_record(const IR *root, const IR *record);
   unsigned long hash(IR *);

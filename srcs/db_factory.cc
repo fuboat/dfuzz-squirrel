@@ -14,7 +14,7 @@
 
 //#include "db.h"
 
-DataBase* create_database(YAML::Node config) {
+DataBase* create_database(YAML::Node config, unsigned int seed) {
   const std::string db_name = config["db"].as<std::string>();
   DataBase* result = nullptr;
   if (db_name == "sqlite") {
@@ -23,7 +23,7 @@ DataBase* create_database(YAML::Node config) {
 #endif
   } else if (db_name == "mysql") {
 #ifdef __SQUIRREL_MYSQL__
-    result = create_mysql();
+    result = create_mysql(seed);
 #endif
   } else if (db_name == "postgresql") {
 #ifdef __SQUIRREL_POSTGRESQL__

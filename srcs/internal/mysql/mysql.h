@@ -10,7 +10,7 @@ class IR;
 
 class MySQLDB : public DataBase {
  public:
-  MySQLDB();
+  explicit MySQLDB(unsigned int seed);
   // Set up the database.
   virtual bool initialize(YAML::Node config);
   virtual size_t mutate(const std::string &);
@@ -27,5 +27,5 @@ class MySQLDB : public DataBase {
   std::stack<std::string> validated_test_cases_;
 };
 
-MySQLDB *create_mysql();
+MySQLDB *create_mysql(unsigned int seed);
 #endif
