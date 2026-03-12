@@ -21,6 +21,12 @@ using namespace std;
 
 //#define GRAPHLOG
 
+namespace {
+
+constexpr int kForcedMutateRepeatFactor = 10;
+
+}  // namespace
+
 IR *Mutator::deep_copy_with_record(const IR *root, const IR *record) {
   IR *left = NULL, *right = NULL, *copy_res;
 
@@ -53,6 +59,7 @@ vector<IR *> Mutator::mutate_all(vector<IR *> &v_ir_collector,
   vector<IR *> res;
   IR *root = v_ir_collector[v_ir_collector.size() - 1];
 
+  global_hash_.clear();
   mutated_root_ = root;
   diag_stats_.mutate_all_nodes_visited = v_ir_collector.size();
 
@@ -60,26 +67,28 @@ vector<IR *> Mutator::mutate_all(vector<IR *> &v_ir_collector,
     if (not_mutatable_types_.find(ir->type_) != not_mutatable_types_.end())
       continue;
 
-    vector<IR *> v_mutated_ir = mutate(ir);
-    diag_stats_.mutate_all_raw_candidates += v_mutated_ir.size();
+    for (int repeat = 0; repeat < kForcedMutateRepeatFactor; ++repeat) {
+      vector<IR *> v_mutated_ir = mutate(ir);
+      diag_stats_.mutate_all_raw_candidates += v_mutated_ir.size();
 
-    for (auto i : v_mutated_ir) {
-      IR *new_ir_tree = deep_copy_with_record(root, ir);
-      replace(new_ir_tree, this->record_, i);
+      for (auto i : v_mutated_ir) {
+        IR *new_ir_tree = deep_copy_with_record(root, ir);
+        replace(new_ir_tree, this->record_, i);
 
-      extract_struct(new_ir_tree);
-      string tmp = new_ir_tree->to_string();
-      unsigned tmp_hash = hash(tmp);
-      if (global_hash_.find(tmp_hash) != global_hash_.end()) {
-        deep_delete(new_ir_tree);
-        continue;
+        extract_struct(new_ir_tree);
+        string tmp = new_ir_tree->to_string();
+        unsigned tmp_hash = hash(tmp);
+        if (global_hash_.find(tmp_hash) != global_hash_.end()) {
+          deep_delete(new_ir_tree);
+          continue;
+        }
+
+        global_hash_.insert(tmp_hash);
+        if (serialized_sqls != nullptr) {
+          serialized_sqls->push_back(tmp);
+        }
+        res.push_back(new_ir_tree);
       }
-
-      global_hash_.insert(tmp_hash);
-      if (serialized_sqls != nullptr) {
-        serialized_sqls->push_back(tmp);
-      }
-      res.push_back(new_ir_tree);
     }
   }
 
